@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statistics Summary App</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 20px;
+      color: #222;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      text-align: center;
+      color: #1d3557;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 12px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    button {
+      background: #1d3557;
+      color: white;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 15px;
+      font-size: 16px;
+    }
+
+    button:hover {
+      background: #457b9d;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 15px;
+      margin-top: 25px;
+    }
+
+    .card {
+      background: #eef4ff;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    canvas {
+      margin-top: 30px;
+      background: white;
+      padding: 10px;
+      border-radius: 8px;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 25px;
+      font-size: 14px;
+      color: #555;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Statistics Summary App</h1>
+
+    <p>
+      Enter numerical data separated by commas or spaces. Example:
+      <br />
+      <strong>5, 6, 7, 8, 9, 10, 12, 15, 18, 20</strong>
+    </p>
+
+    <textarea id="dataInput" placeholder="Type your numbers here..."></textarea>
+
+    <button onclick="analyzeData()">Generate Statistics</button>
+
+    <div class="stats" id="statsOutput"></div>
+
+    <canvas id="histogramChart"></canvas>
+    <canvas id="boxplotChart"></canvas>
+
+    <div class="footer">
+      Created for a statistics assignment using HTML, CSS, JavaScript, and Chart.js.
+    </div>
+  </div>
+
+  <script>
+    let histogramChart;
+    let boxplotChart;
+
+    function analyzeData() {
+      const input = document.getElementById("dataInput").value;
+
+      let data = input
+        .split(/[\s,]+/)
+        .map(Number)
+        .filter(num => !isNaN(num));
+
+      if (data.length === 0) {
+        alert("Please enter valid numbers.");
+        return;
+      }
+
+      data.sort((a, b) => a - b);
+
+      const n = data.length;
+      const mean = data.reduce((a, b) => a + b, 0) / n;
+      const median = getMedian(data);
+      const mode = getMode(data);
+      const min = data[0];
+      const max = data[n - 1];
+      const range = max - min;
+      const variance = data.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / (n - 1);
+      const standardDeviation = Math.sqrt(variance);
+      const q1 = getMedian(data.slice(0, Math.floor(n / 2)));
+      const q3 = getMedian(data.slice(Math.ceil(n / 2)));
+      const iqr = q3 - q1;
+
+      document.getElementById("statsOutput").innerHTML = `
+        <div class="card">Count<br>${n}</div>
+        <div class="card">Mean<br>${mean.toFixed(2)}</div>
+        <div class="card">Median<br>${median.toFixed(2)}</div>
+        <div class="card">Mode<br>${mode}</div>
+        <div class="card">Minimum<br>${min}</div>
+        <div class="card">Maximum<br>${max}</div>
+        <div class="card">Range<br>${range}</div>
+        <div class="card">Variance<br>${variance.toFixed(2)}</div>
+        <div class="card">Standard Deviation<br>${standardDeviation.toFixed(2)}</div>
+        <div class="card">Q1<br>${q1.toFixed(2)}</div>
+        <div class="card">Q3<br>${q3.toFixed(2)}</div>
+        <div class="card">IQR<br>${iqr.toFixed(2)}</div>
+      `;
+
+      createHistogram(data);
+      createBoxplot(data, min, q1, median, q3, max);
+    }
+
+    function getMedian(arr) {
+      const mid = Math.floor(arr.length / 2);
+      if (arr.length % 2 === 0) {
+        return (arr[mid - 1] + arr[mid]) / 2;
+      } else {
+        return arr[mid];
+      }
+    }
+
+    function getMode(arr) {
+      const frequency = {};
+      let maxFreq = 0;
+      let modes = [];
+
+      arr.forEach(num => {
+        frequency[num] = (frequency[num] || 0) + 1;
+        if (frequency[num] > maxFreq) {
+          maxFreq = frequency[num];
+        }
+      });
+
+      for (let num in frequency) {
+        if (frequency[num] === maxFreq) {
+          modes.push(num);
+        }
+      }
+
+      if (maxFreq === 1) {
+        return "No mode";
+      }
+
+      return modes.join(", ");
+    }
+
+    function createHistogram(data) {
+      const bins = {};
+      data.forEach(value => {
+        bins[value] = (bins[value] || 0) + 1;
+      });
+
+      const labels = Object.keys(bins);
+      const frequencies = Object.values(bins);
+
+      if (histogramChart) {
+        histogramChart.destroy();
+      }
+
+      histogramChart = new Chart(document.getElementById("histogramChart"), {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "Frequency",
+            data: frequencies
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: "Histogram / Frequency Distribution"
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: "Data Values"
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: "Frequency"
+              },
+              beginAtZero: true
+            }
+          }
+        }
+      });
+    }
+
+    function createBoxplot(data, min, q1, median, q3, max) {
+      if (boxplotChart) {
+        boxplotChart.destroy();
+      }
+
+      boxplotChart = new Chart(document.getElementById("boxplotChart"), {
+        type: "bar",
+        data: {
+          labels: ["Min", "Q1", "Median", "Q3", "Max"],
+          datasets: [{
+            label: "Boxplot Summary Values",
+            data: [min, q1, median, q3, max]
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: "Boxplot Five-Number Summary"
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
